@@ -1,58 +1,91 @@
-# Tic Tac Toe Arcade
+# 🎮 Tic Tac Toe Arcade
 
-A desktop Tic-Tac-Toe game developed with Python and Pygame CE.
+A desktop Tic-Tac-Toe game developed with **Python** and **Pygame CE**, featuring an AI opponent powered by the Minimax algorithm, local multiplayer, match history, player statistics, and an interactive graphical interface.
 
-## Features
+## ✨ Features
 
-- Single-player mode against AI
-- Local two-player mode
-- Three difficulty levels: Easy, Medium, and Hard
-- AI opponent powered by the Minimax algorithm
-- Undo and New Game options
-- Game history and player statistics
-- Sound effects and background music
-- Player symbol selection (X or O)
-- Starting player selection
-- Resizable graphical interface
-- Automatic saving of settings and match history
+- **Single-Player Mode:** Play against an AI opponent.
+- **Two-Player Mode:** Play locally with another player.
+- **Three Difficulty Levels:** Easy, Medium, and Hard.
+- **Minimax AI:** Intelligent move selection using the Minimax algorithm.
+- **Suggested Move:** Press `H` during a game to highlight a recommended move.
+- **Undo:** Undo previous moves.
+- **Game History:** Review previous matches and player results.
+- **Player Statistics:** Track wins, losses, and draws.
+- **Sound Effects:** Audio feedback and background music.
+- **Player Customization:** Select player symbols (X or O) and starting player.
+- **Resizable Interface:** Adapt the game window to different sizes.
+- **Automatic Saving:** Save settings and match history using JSON.
 
-## Technologies
-
-- Python
-- Pygame CE
-- JSON
-- PyInstaller
-
-## Requirements
+## 🛠️ Technologies
 
 - Python 3
-- pygame-ce
-- pyinstaller (for building the executable)
+- Pygame CE
+- JSON
+- Minimax Algorithm
+- PyInstaller
 
-## Installation
+## 📋 Requirements
+
+- Python 3
+- Pygame CE
+- PyInstaller (required only for building the Windows executable)
+
+## 🚀 Installation
 
 Clone the repository:
 
 ```bash
-git clone YOUR_REPOSITORY_URL
-cd TicTacTeo-AI
+git clone https://github.com/mahlanazarinezhad/TicTacToe-Arcade.git
+cd TicTacToe-Arcade
 ```
 
-Install dependencies:
+Install the required dependencies:
 
 ```bash
 pip install -r requirements.txt
 ```
 
-## Run the Game
+## ▶️ Run the Game
+
+Start the application using:
 
 ```bash
 python main.py
 ```
 
-## Build Windows Executable
+Alternatively, on Windows, run:
 
-Run the following script:
+```text
+run_game.bat
+```
+
+## 🎯 Game Controls
+
+| Key | Action |
+|---|---|
+| H | Suggest a recommended move |
+| U | Undo the previous move |
+| R | Start a new game |
+| ESC | Return to the menu |
+
+The suggested move is highlighted on the game board with a green outline.
+
+## 🧠 AI Algorithm
+
+The game uses the **Minimax algorithm** to evaluate possible game states and determine optimal moves.
+
+The AI supports three difficulty levels:
+
+- **Easy:** Selects random legal moves.
+- **Medium:** Combines optimal Minimax moves with random moves.
+- **Hard:** Selects the best available move using Minimax.
+
+The suggested-move feature also uses the Minimax algorithm to recommend a move for the current player.
+
+## 🏗️ Build Windows Executable
+
+To generate a Windows executable, run:
 
 ```text
 build_windows.bat
@@ -64,18 +97,13 @@ The executable will be generated in:
 dist/TicTacToe/TicTacToe.exe
 ```
 
-## AI Algorithm
+PyInstaller is used to package the application.
 
-The game uses the Minimax algorithm to evaluate possible game states and select moves.
-
-- **Easy:** Random legal moves.
-- **Medium:** Combines optimal Minimax moves with random moves.
-- **Hard:** Selects the best move using Minimax.
-
-## Project Structure
+## 📁 Project Structure
 
 ```text
-TicTacTeo-AI/
+TicTacToe-Arcade/
+│
 ├── main.py
 ├── ai.py
 ├── game_logic.py
@@ -87,6 +115,21 @@ TicTacTeo-AI/
 └── .gitignore
 ```
 
-## Educational Purpose
+## 📦 Windows Release
 
-This project was developed as an educational exercise in Python programming, game logic, artificial intelligence, and graphical user interface development.
+A packaged Windows version is available in the GitHub Releases section.
+
+**Version:** v1.0.0
+
+[Download / View Windows Release](https://github.com/mahlanazarinezhad/TicTacToe-Arcade/releases/tag/v1.0.0)
+
+## 🎓 Educational Purpose
+
+This project was developed as an educational exercise in Python programming, artificial intelligence, game development, algorithm design, and graphical user interface development.
+
+It demonstrates the practical application of the Minimax algorithm in a classic strategy game.
+
+## 👩‍💻 Repository
+
+**GitHub:** [TicTacToe-Arcade](https://github.com/mahlanazarinezhad/TicTacToe-Arcade)
+
