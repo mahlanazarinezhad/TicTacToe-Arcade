@@ -217,6 +217,7 @@ class TicTacToeApp:
         self.winner = None
         self.winning_line = None
         self.last_move = None
+        self.suggested_move = None
         self.ai_due = 0
         self.history_scroll = 0
 
@@ -528,8 +529,7 @@ class TicTacToeApp:
         if r["effects"].collidepoint(pos):
             self.toggle_effects()
             return
-
-    # -------------------- GAME SETUP --------------------
+            # -------------------- GAME SETUP --------------------
 
     def ai_symbol(self):
         return "O" if self.human_symbol == "X" else "X"
@@ -545,6 +545,7 @@ class TicTacToeApp:
         self.winner = None
         self.winning_line = None
         self.last_move = None
+        self.suggested_move = None
         self.ai_due = 0
         self.page = "game"
         self.name_focus = None
@@ -560,43 +561,71 @@ class TicTacToeApp:
 
     # -------------------- MOVES --------------------
 
+    def suggest_move(self):
+        if self.game_over:
+            return
+
+        if self.mode == "AI" and self.current_turn != self.human_symbol:
+            return
+
+        opponent = "O" if self.current_turn == "X" else "X"
+
+        self.suggested_move = best_ai_move(
+            self.board.copy(),
+            self.current_turn,
+            opponent
+        )
+
+        self.play_sound("click")
+
     def place_move(self, index):
         if not 0 <= index < 9 or self.game_over or self.board[index] is not None:
             return
         if self.mode == "AI" and self.current_turn != self.human_symbol:
             return
+
         symbol = self.current_turn
+        self.suggested_move = None
         self.board[index] = symbol
         self.move_stack.append((index, symbol))
         self.last_move = index
         self.play_sound("x" if symbol == "X" else "o")
+
         result = get_winner(self.board)
         if result:
             self.finish_game(result)
             return
+
         self.current_turn = "O" if symbol == "X" else "X"
+
         if self.mode == "AI" and self.current_turn == self.ai_symbol():
             self.ai_due = pygame.time.get_ticks() + 450
 
     def perform_ai_move(self):
         if self.game_over or self.mode != "AI" or self.current_turn != self.ai_symbol():
             return
+
         moves = [i for i in range(9) if self.board[i] is None]
         if not moves:
             return
+
         if self.difficulty == "Easy":
             move = random.choice(moves)
         elif self.difficulty == "Medium":
             move = best_ai_move(self.board, self.ai_symbol(), self.human_symbol) if random.random() < 0.55 else random.choice(moves)
         else:
             move = best_ai_move(self.board, self.ai_symbol(), self.human_symbol)
+
         if move is None:
             return
+
         symbol = self.current_turn
+        self.suggested_move = None
         self.board[move] = symbol
         self.move_stack.append((move, symbol))
         self.last_move = move
         self.play_sound("x" if symbol == "X" else "o")
+
         result = get_winner(self.board)
         if result:
             self.finish_game(result)
@@ -609,16 +638,19 @@ class TicTacToeApp:
     def finish_game(self, result):
         if self.game_over:
             return
+
         self.game_over = True
         self.winner = result
         self.ai_due = 0
         self.winning_line = None
+
         if result != "DRAW":
             for line in WIN_LINES:
                 a, b, c = line
                 if self.board[a] == self.board[b] == self.board[c] == result:
                     self.winning_line = line
                     break
+
         if result == "DRAW":
             self.play_sound("draw")
         elif self.mode == "AI":
@@ -650,6 +682,7 @@ class TicTacToeApp:
             "winner_name": winner_name,
             "outcome": outcome
         }
+
         self.history.insert(0, record)
         self.history = self.history[:200]
         save_json(HISTORY_FILE, self.history)
@@ -659,10 +692,12 @@ class TicTacToeApp:
     def undo_move(self):
         if self.game_over or not self.move_stack:
             return
+
         removed = []
         first_index, first_symbol = self.move_stack.pop()
         self.board[first_index] = None
         removed.append(first_symbol)
+
         if self.mode == "AI" and first_symbol == self.ai_symbol():
             if self.move_stack:
                 index, symbol = self.move_stack[-1]
@@ -670,20 +705,23 @@ class TicTacToeApp:
                     self.move_stack.pop()
                     self.board[index] = None
                     removed.append(symbol)
+
         self.current_turn = removed[-1]
         self.last_move = self.move_stack[-1][0] if self.move_stack else None
+        self.suggested_move = None
         self.winner = None
         self.game_over = False
         self.winning_line = None
         self.ai_due = 0
+
         if self.mode == "AI" and self.current_turn == self.ai_symbol():
             self.ai_due = pygame.time.get_ticks() + 450
+
         self.play_sound("click")
 
     def reset_game(self):
         self.start_game()
-
-    # -------------------- GAME DRAWING --------------------
+            # -------------------- GAME DRAWING --------------------
 
     def game_board_rect(self):
         w, h = self.get_size()
@@ -697,123 +735,301 @@ class TicTacToeApp:
 
     def game_controls(self):
         w, h = self.get_size()
-        labels = [("UNDO", 90), ("NEW GAME", 115), ("MENU", 85), ("HISTORY", 95), ("MUSIC", 82), ("SOUND", 82)]
+        labels = [
+            ("UNDO", 90),
+            ("NEW GAME", 115),
+            ("MENU", 85),
+            ("HISTORY", 95),
+            ("MUSIC", 82),
+            ("SOUND", 82)
+        ]
         gap = 9
         total = sum(width for _, width in labels) + gap * (len(labels) - 1)
         x = (w - total) // 2
         y = h - 78
         result = {}
+
         for label, width in labels:
             result[label] = pygame.Rect(x, y, width, 42)
             x += width + gap
+
         return result
 
     def draw_game(self):
         w, h = self.get_size()
         self.draw_background()
+
         self.text("TIC TAC TOE", w // 2, 34, self.medium, CYAN, True)
+
         card_y = 78
         card_w = min(300, (w - 70) // 2)
         left_x = w // 2 - card_w - 12
         right_x = w // 2 + 12
+
         self.panel((left_x, card_y, card_w, 70))
         self.panel((right_x, card_y, card_w, 70))
+
         if self.mode == "AI":
-            left_symbol, right_symbol, right_name = self.human_symbol, self.ai_symbol(), "Computer"
+            left_symbol = self.human_symbol
+            right_symbol = self.ai_symbol()
+            right_name = "Computer"
         else:
-            left_symbol, right_symbol, right_name = "X", "O", self.player2_name
-        self.text(self.player1_name[:17], left_x + 16, card_y + 12, self.small, WHITE)
-        self.text(left_symbol, left_x + card_w - 35, card_y + 15, self.medium, CYAN if left_symbol == "X" else PINK)
-        self.text(right_name[:17], right_x + 16, card_y + 12, self.small, WHITE)
-        self.text(right_symbol, right_x + card_w - 35, card_y + 15, self.medium, CYAN if right_symbol == "X" else PINK)
+            left_symbol = "X"
+            right_symbol = "O"
+            right_name = self.player2_name
+
+        self.text(
+            self.player1_name[:17],
+            left_x + 16,
+            card_y + 12,
+            self.small,
+            WHITE
+        )
+
+        self.text(
+            left_symbol,
+            left_x + card_w - 35,
+            card_y + 15,
+            self.medium,
+            CYAN if left_symbol == "X" else PINK
+        )
+
+        self.text(
+            right_name[:17],
+            right_x + 16,
+            card_y + 12,
+            self.small,
+            WHITE
+        )
+
+        self.text(
+            right_symbol,
+            right_x + card_w - 35,
+            card_y + 15,
+            self.medium,
+            CYAN if right_symbol == "X" else PINK
+        )
 
         if self.game_over:
             if self.winner == "DRAW":
                 status, status_color = "IT'S A DRAW!", YELLOW
+
             elif self.mode == "AI":
-                status = "YOU WIN!" if self.winner == self.human_symbol else "COMPUTER WINS!"
-                status_color = GREEN if self.winner == self.human_symbol else RED
+                status = (
+                    "YOU WIN!"
+                    if self.winner == self.human_symbol
+                    else "COMPUTER WINS!"
+                )
+                status_color = (
+                    GREEN
+                    if self.winner == self.human_symbol
+                    else RED
+                )
+
             else:
-                status = f"{self.player1_name if self.winner == 'X' else self.player2_name} WINS!"
+                status = (
+                    f"{self.player1_name if self.winner == 'X' else self.player2_name} WINS!"
+                )
                 status_color = GREEN
+
         else:
             status = f"{self.current_player_name()}'S TURN"
             status_color = CYAN if self.current_turn == "X" else PINK
-        self.text(status, w // 2, 174, self.medium, status_color, True)
+
+        self.text(
+            status,
+            w // 2,
+            174,
+            self.medium,
+            status_color,
+            True
+        )
 
         board_rect = self.game_board_rect()
         board_size = board_rect.width
         board_x, board_y = board_rect.topleft
         cell = board_size / 3
+
         self.panel(board_rect, PANEL, BORDER, 20)
+
         for i in (1, 2):
-            line_x, line_y = int(board_x + cell * i), int(board_y + cell * i)
-            pygame.draw.line(self.screen, BORDER, (line_x, board_y + 15), (line_x, board_y + board_size - 15), 3)
-            pygame.draw.line(self.screen, BORDER, (board_x + 15, line_y), (board_x + board_size - 15, line_y), 3)
+            line_x = int(board_x + cell * i)
+            line_y = int(board_y + cell * i)
+
+            pygame.draw.line(
+                self.screen,
+                BORDER,
+                (line_x, board_y + 15),
+                (line_x, board_y + board_size - 15),
+                3
+            )
+
+            pygame.draw.line(
+                self.screen,
+                BORDER,
+                (board_x + 15, line_y),
+                (board_x + board_size - 15, line_y),
+                3
+            )
+
         for index, value in enumerate(self.board):
             row, col = divmod(index, 3)
+
             cx = board_x + col * cell + cell / 2
             cy = board_y + row * cell + cell / 2
+
+            # Highlight the suggested move
+            if index == self.suggested_move and not self.game_over:
+                suggestion_rect = pygame.Rect(
+                    int(board_x + col * cell + 8),
+                    int(board_y + row * cell + 8),
+                    int(cell - 16),
+                    int(cell - 16)
+                )
+
+                pygame.draw.rect(
+                    self.screen,
+                    GREEN,
+                    suggestion_rect,
+                    5,
+                    border_radius=12
+                )
+
             if value:
                 color = CYAN if value == "X" else PINK
-                self.text(value, cx, cy, self.symbol_font, color, True)
+                self.text(
+                    value,
+                    cx,
+                    cy,
+                    self.symbol_font,
+                    color,
+                    True
+                )
+
             if index == self.last_move and not self.game_over:
-                pygame.draw.circle(self.screen, YELLOW, (int(cx), int(cy)), 5)
+                pygame.draw.circle(
+                    self.screen,
+                    YELLOW,
+                    (int(cx), int(cy)),
+                    5
+                )
+
         if self.winning_line:
             a, _, c = self.winning_line
+
             def center_of(index):
                 row, col = divmod(index, 3)
-                return (int(board_x + col * cell + cell / 2), int(board_y + row * cell + cell / 2))
-            pygame.draw.line(self.screen, GREEN, center_of(a), center_of(c), 8)
+                return (
+                    int(board_x + col * cell + cell / 2),
+                    int(board_y + row * cell + cell / 2)
+                )
+
+            pygame.draw.line(
+                self.screen,
+                GREEN,
+                center_of(a),
+                center_of(c),
+                8
+            )
+
         controls = self.game_controls()
+
         for label, rect in controls.items():
-            active = (label == "MUSIC" and self.music_on) or (label == "SOUND" and self.effects_on)
+            active = (
+                (label == "MUSIC" and self.music_on)
+                or (label == "SOUND" and self.effects_on)
+            )
             self.button(rect, label, active, CYAN)
+
         if self.game_over:
-            self.text("Choose NEW GAME to play again", w // 2, h - 104, self.small, MUTED, True)
+            self.text(
+                "Choose NEW GAME to play again",
+                w // 2,
+                h - 104,
+                self.small,
+                MUTED,
+                True
+            )
+
+        elif self.suggested_move is not None:
+            row, col = divmod(self.suggested_move, 3)
+
+            self.text(
+                f"SUGGESTED MOVE: ROW {row + 1}, COLUMN {col + 1}",
+                w // 2,
+                h - 104,
+                self.small,
+                GREEN,
+                True
+            )
+
+        else:
+            self.text(
+                "PRESS H FOR MOVE SUGGESTION",
+                w // 2,
+                h - 104,
+                self.small,
+                MUTED,
+                True
+            )
 
     def game_click(self, pos):
         board_rect = self.game_board_rect()
+
         if board_rect.collidepoint(pos) and not self.game_over:
             if self.mode == "AI" and self.current_turn != self.human_symbol:
                 return
+
             cell = board_rect.width / 3
             col = int((pos[0] - board_rect.x) // cell)
             row = int((pos[1] - board_rect.y) // cell)
             index = row * 3 + col
+
             if 0 <= index < 9:
                 self.place_move(index)
+
             return
+
         for label, rect in self.game_controls().items():
             if rect.collidepoint(pos):
                 self.play_sound("click")
+
                 if label == "UNDO":
                     self.undo_move()
+
                 elif label == "NEW GAME":
                     self.reset_game()
+
                 elif label == "MENU":
                     self.page = "menu"
+
                 elif label == "HISTORY":
                     self.page = "history"
                     self.history_scroll = 0
+
                 elif label == "MUSIC":
                     self.toggle_music()
+
                 elif label == "SOUND":
                     self.toggle_effects()
+
                 return
 
     # -------------------- STATISTICS --------------------
 
     def get_stats(self):
         wins = losses = draws = 0
+
         for item in self.history:
             outcome = item.get("outcome")
+
             if outcome == "Win":
                 wins += 1
             elif outcome == "Loss":
                 losses += 1
             elif outcome == "Draw":
                 draws += 1
+
         return wins, losses, draws
 
     # -------------------- HISTORY PAGE --------------------
@@ -821,52 +1037,167 @@ class TicTacToeApp:
     def draw_history(self):
         w, h = self.get_size()
         self.draw_background()
-        self.text("MATCH HISTORY", w // 2, 40, self.large, PURPLE, True)
+
+        self.text(
+            "MATCH HISTORY",
+            w // 2,
+            40,
+            self.large,
+            PURPLE,
+            True
+        )
+
         wins, losses, draws = self.get_stats()
+
         stat_y, stat_gap = 100, 12
         stat_w = min(200, (w - 70) // 3)
         total = stat_w * 3 + stat_gap * 2
         start = (w - total) // 2
-        stats = [("WINS", wins, GREEN), ("LOSSES", losses, RED), ("DRAWS", draws, YELLOW)]
+
+        stats = [
+            ("WINS", wins, GREEN),
+            ("LOSSES", losses, RED),
+            ("DRAWS", draws, YELLOW)
+        ]
+
         for i, (label, value, color) in enumerate(stats):
             x = start + i * (stat_w + stat_gap)
+
             self.panel((x, stat_y, stat_w, 78))
-            self.text(label, x + stat_w // 2, stat_y + 21, self.small, MUTED, True)
-            self.text(value, x + stat_w // 2, stat_y + 51, self.medium, color, True)
+            self.text(
+                label,
+                x + stat_w // 2,
+                stat_y + 21,
+                self.small,
+                MUTED,
+                True
+            )
+            self.text(
+                value,
+                x + stat_w // 2,
+                stat_y + 51,
+                self.medium,
+                color,
+                True
+            )
+
         list_rect = pygame.Rect(35, 205, w - 70, h - 290)
         self.panel(list_rect)
+
         self.text("DATE", list_rect.x + 18, list_rect.y + 16, self.small, MUTED)
         self.text("PLAYERS", list_rect.x + 205, list_rect.y + 16, self.small, MUTED)
         self.text("MODE", list_rect.x + 500, list_rect.y + 16, self.small, MUTED)
         self.text("RESULT", list_rect.right - 120, list_rect.y + 16, self.small, MUTED)
-        pygame.draw.line(self.screen, BORDER, (list_rect.x + 15, list_rect.y + 44), (list_rect.right - 15, list_rect.y + 44), 1)
-        row_height, content_y = 48, list_rect.y + 55
+
+        pygame.draw.line(
+            self.screen,
+            BORDER,
+            (list_rect.x + 15, list_rect.y + 44),
+            (list_rect.right - 15, list_rect.y + 44),
+            1
+        )
+
+        row_height = 48
+        content_y = list_rect.y + 55
         visible_height = list_rect.height - 65
+
         if not self.history:
-            self.text("No matches played yet.", w // 2, list_rect.centery, self.font, MUTED, True)
+            self.text(
+                "No matches played yet.",
+                w // 2,
+                list_rect.centery,
+                self.font,
+                MUTED,
+                True
+            )
+
         else:
             visible_rows = max(1, visible_height // row_height)
             max_scroll = max(0, len(self.history) - visible_rows)
-            self.history_scroll = max(0, min(self.history_scroll, max_scroll))
+            self.history_scroll = max(
+                0,
+                min(self.history_scroll, max_scroll)
+            )
+
             old_clip = self.screen.get_clip()
-            self.screen.set_clip(pygame.Rect(list_rect.x + 5, content_y, list_rect.width - 10, visible_height))
-            visible_history = self.history[self.history_scroll:self.history_scroll + visible_rows + 1]
+
+            self.screen.set_clip(
+                pygame.Rect(
+                    list_rect.x + 5,
+                    content_y,
+                    list_rect.width - 10,
+                    visible_height
+                )
+            )
+
+            visible_history = self.history[
+                self.history_scroll:self.history_scroll + visible_rows + 1
+            ]
+
             for index, item in enumerate(visible_history):
                 y = content_y + index * row_height
+
                 if index % 2 == 0:
-                    pygame.draw.rect(self.screen, (27, 34, 54), (list_rect.x + 8, y, list_rect.width - 16, row_height - 2), border_radius=7)
+                    pygame.draw.rect(
+                        self.screen,
+                        (27, 34, 54),
+                        (list_rect.x + 8, y, list_rect.width - 16, row_height - 2),
+                        border_radius=7
+                    )
+
                 date = item.get("date", "-")
                 p1 = item.get("player1", "Player 1")
                 p2 = item.get("player2", "Player 2")
                 mode = item.get("mode", "-")
                 result = item.get("outcome", "-")
-                self.text(date, list_rect.x + 18, y + 13, self.small, MUTED)
-                self.text(f"{p1[:12]} vs {p2[:12]}", list_rect.x + 205, y + 13, self.small, WHITE)
-                self.text(mode, list_rect.x + 500, y + 13, self.small, CYAN)
-                result_color = GREEN if result == "Win" else RED if result == "Loss" else YELLOW if result == "Draw" else WHITE
-                self.text(result, list_rect.right - 120, y + 13, self.small, result_color)
+
+                self.text(
+                    date,
+                    list_rect.x + 18,
+                    y + 13,
+                    self.small,
+                    MUTED
+                )
+
+                self.text(
+                    f"{p1[:12]} vs {p2[:12]}",
+                    list_rect.x + 205,
+                    y + 13,
+                    self.small,
+                    WHITE
+                )
+
+                self.text(
+                    mode,
+                    list_rect.x + 500,
+                    y + 13,
+                    self.small,
+                    CYAN
+                )
+
+                result_color = (
+                    GREEN if result == "Win"
+                    else RED if result == "Loss"
+                    else YELLOW if result == "Draw"
+                    else WHITE
+                )
+
+                self.text(
+                    result,
+                    list_rect.right - 120,
+                    y + 13,
+                    self.small,
+                    result_color
+                )
+
             self.screen.set_clip(old_clip)
-        self.button((w // 2 - 100, h - 65, 200, 42), "BACK TO MENU", True, CYAN)
+
+        self.button(
+            (w // 2 - 100, h - 65, 200, 42),
+            "BACK TO MENU",
+            True,
+            CYAN
+        )
 
     # -------------------- EVENTS --------------------
 
@@ -874,20 +1205,22 @@ class TicTacToeApp:
         if event.type == pygame.QUIT:
             self.running = False
             return
+
         if event.type == pygame.VIDEORESIZE:
-            # Do not recreate the display for every resize event: that causes flicker.
             self.pending_resize = (
                 max(MIN_WIDTH, event.w),
                 max(MIN_HEIGHT, event.h)
             )
             self.resize_event_time = pygame.time.get_ticks()
             return
+
         if event.type == pygame.TEXTINPUT and self.page == "menu":
             if self.name_focus == "p1":
                 self.player1_name += event.text
             elif self.name_focus == "p2":
                 self.player2_name += event.text
             return
+
         if event.type == pygame.KEYDOWN:
             if event.key == pygame.K_ESCAPE:
                 if self.page in ("game", "history"):
@@ -896,41 +1229,69 @@ class TicTacToeApp:
                     self.name_focus = None
                     pygame.key.stop_text_input()
                 return
+
             if self.page == "menu" and self.name_focus:
                 if event.key == pygame.K_BACKSPACE:
                     if self.name_focus == "p1":
                         self.player1_name = self.player1_name[:-1]
                     elif self.name_focus == "p2":
                         self.player2_name = self.player2_name[:-1]
+
                     self.save_settings()
+
                 elif event.key == pygame.K_RETURN:
                     if self.name_focus == "p1" and self.mode == "2P":
                         self.name_focus = "p2"
                     else:
                         self.name_focus = None
                         pygame.key.stop_text_input()
+
                     self.save_settings()
+
                 return
+
             if self.page == "game":
                 if event.key == pygame.K_r:
                     self.reset_game()
+
                 elif event.key == pygame.K_u:
                     self.undo_move()
+
+                elif event.key == pygame.K_h:
+                    self.suggest_move()
+
             if self.page == "history":
                 if event.key == pygame.K_DOWN:
                     self.history_scroll += 1
+
                 elif event.key == pygame.K_UP:
-                    self.history_scroll = max(0, self.history_scroll - 1)
+                    self.history_scroll = max(
+                        0,
+                        self.history_scroll - 1
+                    )
+
         if event.type == pygame.MOUSEWHEEL and self.page == "history":
-            self.history_scroll = max(0, self.history_scroll - event.y * 2)
+            self.history_scroll = max(
+                0,
+                self.history_scroll - event.y * 2
+            )
+
         if event.type == pygame.MOUSEBUTTONDOWN and event.button == 1:
             if self.page == "menu":
                 self.menu_click(event.pos)
+
             elif self.page == "game":
                 self.game_click(event.pos)
+
             elif self.page == "history":
                 w, h = self.get_size()
-                back_rect = pygame.Rect(w // 2 - 100, h - 65, 200, 42)
+                back_rect = pygame.Rect(
+                    w // 2 - 100,
+                    h - 65,
+                    200,
+                    42
+                )
+
                 if back_rect.collidepoint(event.pos):
                     self.page = "menu"
 
@@ -938,21 +1299,28 @@ class TicTacToeApp:
 
     def update(self):
         if (
-            self.page == "game" and self.mode == "AI" and not self.game_over
-            and self.current_turn == self.ai_symbol() and self.ai_due
+            self.page == "game"
+            and self.mode == "AI"
+            and not self.game_over
+            and self.current_turn == self.ai_symbol()
+            and self.ai_due
             and pygame.time.get_ticks() >= self.ai_due
         ):
             self.perform_ai_move()
+
         if self.music_on:
             self.start_music()
 
     def draw(self):
         if self.page == "menu":
             self.draw_menu()
+
         elif self.page == "game":
             self.draw_game()
+
         elif self.page == "history":
             self.draw_history()
+
         pygame.display.flip()
 
     # -------------------- MAIN LOOP --------------------
@@ -962,12 +1330,18 @@ class TicTacToeApp:
             for event in pygame.event.get():
                 self.handle_event(event)
 
-            # Apply the final requested size only after the user pauses resizing.
-            if self.pending_resize and pygame.time.get_ticks() - self.resize_event_time >= 100:
+            if (
+                self.pending_resize
+                and pygame.time.get_ticks() - self.resize_event_time >= 100
+            ):
                 new_size = self.pending_resize
                 self.pending_resize = None
+
                 if self.get_size() != new_size:
-                    self.screen = pygame.display.set_mode(new_size, pygame.RESIZABLE)
+                    self.screen = pygame.display.set_mode(
+                        new_size,
+                        pygame.RESIZABLE
+                    )
                     self.background_cache = None
                     self.background_cache_size = None
 
@@ -984,6 +1358,7 @@ if __name__ == "__main__":
     try:
         app = TicTacToeApp()
         app.run()
+
     except Exception as error:
         pygame.quit()
         print("\nThe game encountered an error:")
